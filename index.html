@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARTCare — Current ART (Visit)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8cbae; color: #17304e; font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1280px; margin: auto; padding: 20px clamp(12px, 3vw, 32px); }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: clamp(23px, 4vw, 32px); }
+  h2 { margin: 0 0 8px; font-size: 17px; }
+  p { margin: 4px 0 0; }
+  button, select { font: inherit; cursor: pointer; }
+  .clear { min-height: 38px; padding: 6px 14px; border: 1px solid #344e71; border-radius: 7px; background: #fff9f5; color: inherit; }
+  .columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 2.5vw, 28px); }
+  .column { min-width: 0; min-height: 312px; padding: clamp(9px, 1.6vw, 20px); border: 2px solid #344e71; border-radius: 13px; background: #afc2e0; display: grid; align-content: start; gap: 10px; }
+  select { width: 100%; min-width: 0; min-height: 46px; padding: 7px 8px; border: 2px solid #244268; border-radius: 8px; background: #3f69b4; color: white; }
+  select.chosen { background: #17644f; border-color: #104737; }
+  option { background: white; color: #17304e; }
+  .selection { margin-top: 16px; padding: 14px; border: 1px solid #344e71; border-radius: 10px; background: #fff9f5; }
+  .selected-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  .remove { min-height: 38px; padding: 6px 11px; border: 1px solid #17644f; border-radius: 7px; background: #e6f4ee; color: #104737; }
+  .remove:hover { background: #cdeadd; }
+  .remove span { margin-left: 8px; font-weight: 700; }
+  .empty { color: #465d73; }
+  .note { margin-top: 12px; font-size: 13px; }
+  :focus-visible { outline: 3px solid #12365f; outline-offset: 2px; }
+  @media (max-width: 740px) {
+    .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .column { min-height: 0; }
+  }
+  @media (max-width: 380px) { .columns { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Current ART (Visit)</h1>
+      <p>Choose one drug and strength per column.</p>
+    </div>
+    <button class="clear" type="button" id="clear">Clear selections</button>
+  </header>
+
+  <div class="columns" id="columns"></div>
+
+  <section class="selection" aria-labelledby="selected-heading">
+    <h2 id="selected-heading">Selected ART</h2>
+    <p class="empty" id="empty">No drugs selected.</p>
+    <div class="selected-buttons" id="selected-buttons"></div>
+  </section>
+  <p class="note">Click a selected drug’s × button to remove it. Strengths are demo values from your list and the previous form.</p>
+</main>
+<script>
+  function optionsFor(drug, strengths) {
+    return strengths.map(strength => drug + ' (' + strength + ' mg)');
+  }
+
+  const groups = [
+    [
+      ['ABC', optionsFor('ABC', ['60', '120', '300'])],
+      ['AZT', optionsFor('AZT', ['60', '300'])],
+      ['TDF', optionsFor('TDF', ['300'])]
+    ],
+    [
+      ['3TC', optionsFor('3TC', ['30', '60', '150', '300'])],
+      ['FTC', optionsFor('FTC', ['200'])]
+    ],
+    [
+      ['ATV/r', optionsFor('ATV/r', ['300/100'])],
+      ['DTG', optionsFor('DTG', ['10', '50'])],
+      ['EFV', optionsFor('EFV', ['200', '400', '600'])],
+      ['LPV/r', optionsFor('LPV/r', ['40/10', '80/20', '100/25', '200/50'])],
+      ['NVP', optionsFor('NVP', ['50', '200'])]
+    ],
+    [
+      ['Other', [
+        ...optionsFor('d4T', ['300']),
+        ...optionsFor('ddi', ['300']),
+        ...optionsFor('DRV', ['75', '400', '600', '800']),
+        ...optionsFor('DRV/r', ['600/100', '800/100']),
+        ...optionsFor('ETR', ['200']),
+        ...optionsFor('ETV', ['25', '100', '200']),
+        ...optionsFor('RAL', ['25', '100', '300', '400']),
+        ...optionsFor('RTV', ['25', '50', '100']),
+        ...optionsFor('TAF', ['25'])
+      ]]
+    ]
+  ];
+
+  const columns = document.getElementById('columns');
+  const selectedButtons = document.getElementById('selected-buttons');
+  const empty = document.getElementById('empty');
+
+  groups.forEach((group, index) => {
+    const column = document.createElement('section');
+    column.className = 'column';
+    column.setAttribute('aria-label', index === 3 ? 'Other medications' : 'Drug column ' + (index + 1));
+
+    for (const [name, options] of group) {
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', name + ' options');
+      select.add(new Option(name, ''));
+      for (const option of options) select.add(new Option(option, option));
+      select.addEventListener('change', () => {
+        if (select.value) {
+          for (const sibling of column.querySelectorAll('select')) {
+            if (sibling !== select) sibling.value = '';
+          }
+        }
+        renderSelections();
+      });
+      column.append(select);
+    }
+
+    columns.append(column);
+  });
+
+  const dropdowns = [...columns.querySelectorAll('select')];
+
+  function renderSelections() {
+    const buttons = [];
+    for (const select of dropdowns) {
+      select.classList.toggle('chosen', Boolean(select.value));
+      if (!select.value) continue;
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'remove';
+      remove.textContent = select.value;
+      remove.setAttribute('aria-label', 'Remove ' + select.value);
+      const icon = document.createElement('span');
+      icon.textContent = '×';
+      icon.setAttribute('aria-hidden', 'true');
+      remove.append(icon);
+      remove.addEventListener('click', () => {
+        select.value = '';
+        renderSelections();
+        select.focus();
+      });
+      buttons.push(remove);
+    }
+    selectedButtons.replaceChildren(...buttons);
+    empty.hidden = buttons.length > 0;
+  }
+
+  document.getElementById('clear').addEventListener('click', () => {
+    for (const select of dropdowns) select.value = '';
+    renderSelections();
+  });
+</script>
+</body>
+</html>
